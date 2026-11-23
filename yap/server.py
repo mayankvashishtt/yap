@@ -18,6 +18,7 @@ import queue
 import threading
 import time
 
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")   # before torch loads: Kokoro needs it on the GPU
 import librosa
 import numpy as np
 import torch
@@ -45,7 +46,7 @@ class Person:
         from silero_vad import VADIterator, load_silero_vad
         self.pid, self.ws, self.name, self.lang = pid, ws, name, lang
         self.vad = VADIterator(load_silero_vad(), sampling_rate=16000, threshold=0.5,
-                               min_silence_duration_ms=550, speech_pad_ms=120)
+                               min_silence_duration_ms=int(os.environ.get("YAP_SILENCE_MS", 450)), speech_pad_ms=120)
         self.pre, self.buf, self.speaking = [], [], False
 
     def info(self):
@@ -76,16 +77,22 @@ def post(coro):
 # ---------------------------------------------------------------- worker: all model calls happen here
 def worker():
     global ENGINE
-    from .engine import Engine
-    ENGINE = Engine()
+    if ENGINE is None:
+        from .engine import Engine
+        ENGINE = Engine()
     for name in ("priya", "mike"):
         path = os.path.join(ROOT, "voices", f"{name}.wav")
         if os.path.exists(path):
             ENGINE.enroll(f"demo:{name}", librosa.load(path, sr=16000)[0])
     READY.set()
+    print("[ready]", flush=True)
     post(broadcast({"type": "status", "ready": True}))
     while True:
         job = jobs.get()
+        if job[0] == "wake":
+            if jobs.empty():               # only if nothing real is waiting
+                ENGINE.wake(*job[1:])
+            continue
         if job[0] == "enroll":
             _, pid, wav = job
             ENGINE.enroll(pid, wav)
@@ -98,6 +105,7 @@ def worker():
         voice = getattr(p, "voice_id", pid)
         cid = f"c{next(ids)}"
         ms, first = {}, {}
+        print(f"[job] {pid} audio {len(wav)/16000:.2f}s queued {time.time()-t_end:.2f}s", flush=True)
         for ev in ENGINE.interpret_stream(wav, voice, p.lang, targets):
             if ev[0] == "heard":
                 _, heard, locked, m = ev
@@ -180,6 +188,8 @@ async def on_audio(p: Person, data: bytes):
             p.pre = (p.pre + [f])[-PREROLL:]
         if ev and "start" in ev and not p.speaking:
             p.speaking, p.buf = True, list(p.pre)
+            if jobs.empty():
+                jobs.put(("wake", p.lang, getattr(p, "voice_id", p.pid)))     # warm the models while they talk
             await broadcast({"type": "speaking", "pid": p.pid, "on": True})
         # same-language listeners hear the speaker directly
         if p.speaking:
@@ -197,4 +207,6 @@ async def on_audio(p: Person, data: bytes):
 
 if __name__ == "__main__":
     import uvicorn
+    from .engine import Engine
+    ENGINE = Engine()        # load on the main thread: building the GPU voice model in a worker thread can hang
     uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", 8770)), log_level="warning")

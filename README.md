@@ -38,7 +38,8 @@ mic ──► VAD ──► hear ──► number lock ──► translate ─�
 4. **Numbers back to words**, the way the listener says them: `₹1,50,000 → डेढ़ लाख रुपये` or
    `one lakh fifty thousand rupees`.
 5. **Speak, then make it sound like you.** Kokoro-82M makes fast generic speech, then Chatterbox's S3Gen
-   converts it to the speaker's voice from a 10-second sample. Replies stream sentence by sentence.
+   converts it to the speaker's voice from a 6-second sample. The first short phrase is spoken while the
+   rest of the line is still being translated.
 
 Same-language listeners hear the speaker directly. While a translation plays, your mic pauses, so the call
 never translates itself in a loop.
@@ -52,17 +53,30 @@ through the real server over real WebSockets in real time.
 
 | Said | Heard on the other side | First sound after they stopped |
 |---|---|---|
-| हाँ, साढ़े तीन हज़ार रुपये का रिफंड चला गया। | Yeah, the ₹3,500 refund's gone through. | 3.8 s |
-| The client call is at a quarter to nine tomorrow… | कल सुबह 8:45 बजे क्लाइंट कॉल है। | 2.4 s |
-| …नंबर नोट करो, नौ आठ सात, डबल पाँच, चार तीन दो एक शून्य। | Okay, and note the client's number 9875**5**543210 ❌ | 4.4 s |
-| …the invoice is one lakh fifty thousand rupees… | चालान ₹1,50,000 का है। | 4.2 s |
+| गुड मॉर्निंग माइक! कल मैंने पेमेंट वाला बग फिक्स कर दिया। | Morning, Mike. I fixed the payment bug yesterday. | 1.8 s |
+| हाँ, साढ़े तीन हज़ार रुपये का रिफंड चला गया। | Yeah, the ₹3,500 refund's gone through. | 2.7 s |
+| The client call is at a quarter to nine tomorrow… | ठीक है। कल सुबह 8:45 बजे क्लाइंट कॉल है। | 1.6 s |
+| …नंबर नोट करो, नौ आठ सात, डबल पाँच, चार तीन दो एक शून्य। | Okay, and note the client's number 9875**5**543210 ❌ | 2.3 s |
+| …the invoice is one lakh fifty thousand rupees… | ठीक है। आखिरी बात है कि बिल ₹1,50,000 है। | 1.7 s |
 
-Median first-sound delay **3.7 s** (including 0.55 s to be sure you stopped talking). Numbers correct
-**3 of 4 on every run** (the check reads the translation the listener gets, not Yap's own lock). The miss is
-real: Whisper hears "डबल पाँच" as 555, so the phone number gets an extra digit. Delays are from a run on a quiet Mac. The ₹3,500 line shows the
-translation with the number guard on (without it, Gemma once said "the refund is processing" and dropped the
-amount). Runs: [`results/standup_bots_guard.json`](results/standup_bots_guard.json), older: [`results/standup_bots.json`](results/standup_bots.json), audio:
-[`results/standup_bots.wav`](results/standup_bots.wav).
+Median first-sound delay **1.75 to 1.84 s** on 3 of 4 runs and 2.6 s on the other (including 0.45 s to be
+sure you stopped talking); it was 3.7 s before. Numbers correct **3 of 4 on every run** (the check reads
+the translation the listener gets, not Yap's own lock). The miss is real: Whisper hears "डबल पाँच" as 555,
+so the phone number gets an extra digit. Run: [`results/standup_bots_fast.json`](results/standup_bots_fast.json),
+older: [`results/standup_bots_guard.json`](results/standup_bots_guard.json).
+
+**How the delay went from 3.7 s to under 2 s** (`bench/latency.py`, `bench/vc_ref.py`):
+
+| Change | Why it helped |
+|---|---|
+| Speak the first phrase while the rest is still translating | the voice starts after "Morning," not after the whole line |
+| Pad voice-conversion input to half-second lengths, run each length once at start-up | the Mac's GPU is 3x slower on a length it has not seen (0.9 s vs 0.3 s) |
+| 6 s voice sample and 3 steps instead of 10 s and 4 | half the work, same voice match (0.781 vs 0.784) |
+| Wake the models when someone starts talking | after a quiet gap the first Whisper call was 2-3x slower |
+| Stop after one line of translation | Gemma sometimes repeated the whole line, so it was said twice |
+
+Lines with numbers wait until every number has appeared in the translation before speaking, so the
+number guard can still retry and a dropped amount is never said.
 
 **What the number lock fixes.** Without it, the same translator wrote *पौने नौ बजे* (8:45) as
 "half-past nine", added a digit to a phone number, and turned "one lakh fifty thousand" (heard as
@@ -114,7 +128,7 @@ PYTHONPATH=. .venv/bin/python -m yap.bots
 ```
 
 Settings: `YAP_STT=mlx-community/whisper-large-v3-turbo` is faster on smaller Macs (fewer numbers right), `YAP_MT` picks another MLX translation model (e.g. `mlx-community/gemma-3-12b-it-4bit`),
-`YAP_VC_STEPS` trades voice quality for speed, `PORT` changes the port.
+`YAP_VC_STEPS` and `YAP_VC_REF_SECS` trade voice quality for speed, `YAP_SILENCE_MS` sets how long a pause ends your turn, `PORT` changes the port.
 
 ## Code
 
@@ -131,7 +145,7 @@ Settings: `YAP_STT=mlx-community/whisper-large-v3-turbo` is faster on smaller Ma
 ## Limits, honestly
 
 - Hindi and English only for now. Chatterbox and Kokoro both support more languages, so others are a config change plus a test.
-- Turn-based, like a human interpreter: you finish a sentence, then it's translated. About 4 s.
+- Turn-based, like a human interpreter: you finish a sentence, then it's translated. About 2 s.
 - One Mac runs the models for everyone on the call. It's tested with 2–3 people, not 20.
 - Small words still slip: "Delhi" was once heard as "deli", and "payment" as "pemet".
 - Digit strings with "double" can gain a digit (डबल पाँच → 555). Read phone numbers back before you dial.

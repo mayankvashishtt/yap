@@ -45,6 +45,7 @@ def make_lines():
 class Bot:
     def __init__(self, name, lang):
         self.name, self.lang, self.heard, self.caps, self.tr, self.timing = name, lang, [], [], {}, {}
+        self.done = set()
 
     async def connect(self, url):
         self.ws = await websockets.connect(url, max_size=2**25)
@@ -55,6 +56,8 @@ class Bot:
         async for raw in self.ws:
             m = json.loads(raw)
             if m["type"] == "audio":
+                if m.get("last"):
+                    self.done.add(m["cid"])
                 pcm = np.frombuffer(base64.b64decode(m["pcm"]), "<i2").astype(np.float32) / 32768
                 if self.heard and self.heard[-1]["cid"] == m["cid"]:
                     self.heard[-1]["pcm"] = np.concatenate([self.heard[-1]["pcm"], pcm])
@@ -100,7 +103,11 @@ async def main(url):
         if len(other.heard) == n_before:
             report.append({"who": who, "said": text, "error": "nothing heard in 30 s"}); continue
         h = other.heard[-1]
-        await asyncio.sleep(len(h["pcm"]) / 24000 + 0.5)          # let the rest of the reply stream in
+        t_wait = time.time()
+        while h["cid"] not in other.done and time.time() - t_wait < 20:   # let the rest of the reply stream in
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(0.3)
+        h["text"] = other.tr.get(h["cid"], h["text"])         # translation arrives in pieces now
         cap = next((c for c in other.caps if c["cid"] == h["cid"]), {})
         ok = None
         if check:

@@ -122,6 +122,8 @@ function addCaption(m) {
 function addTranslation(m) {
   const box = document.querySelector(`#${m.cid} [data-tr]`);
   if (!box) return;
+  const same = box.querySelector(`.tr.lang-${m.lang}`);
+  if (same) { same.textContent = m.text; return; }                     // the translation grows piece by piece
   const mine = people.find((p) => p.id === me);
   if (mine && mine.lang !== m.lang && box.childElementCount) return;   // show only my language when I have one
   box.insertAdjacentHTML("beforeend", `<div class="tr lang-${m.lang}">${esc(m.text)}</div>`);
