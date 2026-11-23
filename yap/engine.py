@@ -100,16 +100,15 @@ class Engine:
         with torch.inference_mode():
             self.voices[speaker] = self.vc.s3gen.embed_ref(ref, S3GEN_SR, device=self.device)
 
-    def hear(self, wav16k: np.ndarray, lang: str) -> str:
-        if os.environ.get("YAP_DEBUG_HEAR"):
-            t = time.time(); self._hear(wav16k, lang); a = time.time() - t
-            t = time.time(); x = self._hear(wav16k, lang); print(f"[hear] {a:.2f} then {time.time()-t:.2f}", flush=True)
-            return x
-        return self._hear(wav16k, lang)
+    def hear(self, wav16k: np.ndarray, lang: str, before: str = "") -> str:
+        """Speech to text. `before` is what this speaker already said in this turn (heard early,
+        phrase by phrase), given to Whisper as context so the next phrase continues it."""
+        return self._hear(wav16k, lang, before)
 
-    def _hear(self, wav16k, lang):
+    def _hear(self, wav16k, lang, before=""):
+        prompt = HINT.get(lang, "") + (" " + before[-200:] if before else "")
         r = self._whisper.transcribe(wav16k.astype(np.float32), path_or_hf_repo=STT_MODEL, language=lang,
-                                     condition_on_previous_text=False, initial_prompt=HINT.get(lang))
+                                     condition_on_previous_text=False, initial_prompt=prompt)
         return r["text"].strip()
 
     def translate(self, text: str, tgt: str) -> str:
@@ -226,11 +225,14 @@ class Engine:
                 out.append(p)
         return out or [text]
 
-    def interpret_stream(self, wav16k, speaker, src, targets, use_lock=True):
+    def interpret_stream(self, wav16k, speaker, src, targets, use_lock=True, before=""):
         """Yields ('heard', text, locked, ms), then per target ('text', tgt, translation_so_far, ms) and
         ('audio', tgt, chunk, is_last) as soon as each piece is ready. Audio for the first piece starts
         while the rest of the line is still being translated."""
-        t = time.time(); heard = self.hear(wav16k, src); hear_ms = (time.time() - t) * 1000
+        # `before` = phrases already heard while they were still talking; only the tail is left
+        t = time.time()
+        tail = self.hear(wav16k, src, before) if wav16k is not None else ""
+        heard = (before + " " + tail).strip(); hear_ms = (time.time() - t) * 1000
         locked = lock(heard) if use_lock else heard
         yield ("heard", heard, locked, {"hear": hear_ms})
         if not heard:

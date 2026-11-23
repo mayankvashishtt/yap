@@ -30,6 +30,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAME = 512                 # 32 ms at 16 kHz, what Silero VAD wants
 PREROLL = 10                # frames kept from before speech starts (~320 ms)
 MAX_UTT = 15 * 16000        # cut very long turns so the others aren't left waiting
+# Guess early: at a short pause (~190 ms, before the 450 ms that ends the turn) the WHOLE turn so far
+# is sent to Whisper. If they keep talking the guess is thrown away; if that pause was the end, the
+# text is already there when the turn closes. Whole turn, not just the new phrase: transcribing
+# phrases on their own lost context ("payment" came out as "पिमेट").
+GUESS = os.environ.get("YAP_GUESS", "1") == "1"
+PAUSE_FRAMES = 6            # frames of quiet that trigger a guess (6 x 32 ms)
+MIN_VOICED = 8              # new speech needed since the last guess (~0.25 s)
 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=os.path.join(ROOT, "static")), name="static")
@@ -41,13 +48,30 @@ ENGINE = None
 READY = threading.Event()
 
 
+
+class _Prob:
+    """Silero VAD model that remembers its last speech probability (for phrase breaks)."""
+    def __init__(self, m):
+        self.m, self.last = m, 0.0
+
+    def __call__(self, x, sr):
+        r = self.m(x, sr)
+        self.last = float(r.item())
+        return r
+
+    def reset_states(self):
+        self.m.reset_states()
+
+
 class Person:
     def __init__(self, pid, ws, name, lang):
         from silero_vad import VADIterator, load_silero_vad
         self.pid, self.ws, self.name, self.lang = pid, ws, name, lang
-        self.vad = VADIterator(load_silero_vad(), sampling_rate=16000, threshold=0.5,
+        self.rec = _Prob(load_silero_vad())
+        self.vad = VADIterator(self.rec, sampling_rate=16000, threshold=0.5,
                                min_silence_duration_ms=int(os.environ.get("YAP_SILENCE_MS", 450)), speech_pad_ms=120)
         self.pre, self.buf, self.speaking = [], [], False
+        self.uid, self.quiet, self.voiced = None, 0, 0
 
     def info(self):
         return {"id": self.pid, "name": self.name, "lang": self.lang}
@@ -87,29 +111,46 @@ def worker():
     READY.set()
     print("[ready]", flush=True)
     post(broadcast({"type": "status", "ready": True}))
+    guesses, guess_ms = {}, {}   # turn id -> transcript guessed at the last short pause
     while True:
         job = jobs.get()
         if job[0] == "wake":
             if jobs.empty():               # only if nothing real is waiting
                 ENGINE.wake(*job[1:])
             continue
+        if job[0] == "guess":
+            _, pid, uid, wav = job
+            p = people.get(pid)
+            if p is not None and jobs.empty():       # a real turn waiting always goes first
+                t = time.time()
+                guesses[uid] = ENGINE.hear(wav, p.lang)
+                guess_ms[uid] = (time.time() - t) * 1000
+            continue
         if job[0] == "enroll":
             _, pid, wav = job
             ENGINE.enroll(pid, wav)
             continue
-        _, pid, wav, t_end = job
+        _, pid, wav, t_end, uid, voiced = job
+        guess, g_ms = guesses.pop(uid, None), guess_ms.pop(uid, 0)
+        for k in [k for k in guesses if k < uid]:      # stale guesses from older turns
+            guesses.pop(k, None); guess_ms.pop(k, None)
         p = people.get(pid)
         if p is None or len(wav) < 16000 * 0.4:
             continue
+        before = ""
+        if guess is not None and voiced < MIN_VOICED:
+            before, wav = guess, None    # nothing said after the guess: it is the transcript
         targets = sorted({q.lang for q in people.values() if q.pid != pid and q.lang != p.lang})
         voice = getattr(p, "voice_id", pid)
         cid = f"c{next(ids)}"
         ms, first = {}, {}
-        print(f"[job] {pid} audio {len(wav)/16000:.2f}s queued {time.time()-t_end:.2f}s", flush=True)
-        for ev in ENGINE.interpret_stream(wav, voice, p.lang, targets):
+        print(f"[job] {pid} {'used guess' if wav is None else 'heard now'} waited {time.time()-t_end:.2f}s", flush=True)
+        for ev in ENGINE.interpret_stream(wav, voice, p.lang, targets, before=before):
             if ev[0] == "heard":
                 _, heard, locked, m = ev
                 ms.update(m)
+                if before:
+                    ms["heard_early"] = g_ms
                 if not heard:
                     break
                 post(broadcast({"type": "caption", "cid": cid, "speaker": p.name, "pid": pid, "lang": p.lang,
@@ -188,6 +229,7 @@ async def on_audio(p: Person, data: bytes):
             p.pre = (p.pre + [f])[-PREROLL:]
         if ev and "start" in ev and not p.speaking:
             p.speaking, p.buf = True, list(p.pre)
+            p.uid, p.quiet, p.voiced = next(ids), 0, 0
             if jobs.empty():
                 jobs.put(("wake", p.lang, getattr(p, "voice_id", p.pid)))     # warm the models while they talk
             await broadcast({"type": "speaking", "pid": p.pid, "on": True})
@@ -195,13 +237,20 @@ async def on_audio(p: Person, data: bytes):
         if p.speaking:
             await broadcast({"type": "live", "pid": p.pid, "pcm": b64pcm(f)},
                             who=lambda q: q.lang == p.lang and q.pid != p.pid)
+        if p.speaking:
+            p.quiet = p.quiet + 1 if p.rec.last < 0.35 else 0
+            p.voiced += p.rec.last >= 0.5
+            if GUESS and p.quiet == PAUSE_FRAMES and p.voiced >= MIN_VOICED and jobs.empty():
+                jobs.put(("guess", p.pid, p.uid, np.concatenate(p.buf)))
+                p.voiced = 0
         long_turn = p.speaking and len(p.buf) * FRAME >= MAX_UTT
         if (ev and "end" in ev and p.speaking) or long_turn:
             wav = np.concatenate(p.buf)
+            uid, voiced = p.uid, p.voiced
             p.speaking, p.buf = False, []
             if long_turn:
                 p.vad.reset_states()
-            jobs.put(("utt", p.pid, wav, time.time()))
+            jobs.put(("utt", p.pid, wav, time.time(), uid, voiced))
             await broadcast({"type": "speaking", "pid": p.pid, "on": False})
 
 
