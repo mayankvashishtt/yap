@@ -185,7 +185,10 @@ Two lessons:
 
 - **The one wrong number is not a speed problem.** Whisper hears "डबल पाँच" (double five) as 555, so
   the phone number gets an extra digit. This needs a fix in the number lock, tested on the bolbench
-  number test so it does not overfit.
+  number test so it does not overfit. **Tried (24 Nov):** telling Whisper in its prompt to write phone digits as words
+  ("नौ आठ सात, डबल पाँच") fixed the standup line and 4 of 4 hand-made phone lines, but on the 240-item bolbench test it
+  was worse overall (clean 154 vs 158, phone-quality audio 144 vs 148; phone numbers 19 vs 22). So we did not ship it.
+  The script is `bench/double_digits.py`; the bolbench runs are `yap-hint-now` and `yap-hint-words`.
 - **The robot voices are clean.** Real microphones have background noise and people pause in the middle
   of sentences. That means more thrown-away guesses (which cost nothing the listener notices) and
   possibly different turn timing. The next test is a real two-person call.
