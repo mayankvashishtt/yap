@@ -3,20 +3,12 @@
 **Yap in your language. They hear it in theirs, in your own voice.**
 
 Yap is a live call translator that runs fully on a laptop. You speak Hindi (or Hinglish), the other person
-hears English **in your voice**, about 4 seconds later. They reply in English, and you hear Hindi in **their** voice.
+hears English **in your voice**, about 1.2 seconds later. They reply in English, and you hear Hindi in **their** voice.
 No cloud, no API keys, no account. Your voice never leaves the machine.
 
 https://github.com/mayankvashishtt/yap/raw/main/docs/demo.mp4
 
 ![A call in Yap: Priya speaks Hindi, Mike reads and hears English, and every number is locked](docs/call.png)
-
-## Why
-
-Voice translation already exists in big meeting apps. Yap tries three things they don't:
-
-- **Private by design.** Every model runs on the laptop. Nothing is uploaded.
-- **Built for how Indians talk.** Hinglish, `साढ़े तीन हज़ार`, `सवा लाख`, `पौने नौ बजे`, lakh and crore, "double five" in phone numbers.
-- **Numbers are never guessed.** A wrong word in a translation is awkward. A wrong amount is ₹3,500 turning into ₹3,50,000.
 
 ## How it works
 
@@ -43,6 +35,14 @@ mic ──► VAD ──► hear ──► number lock ──► translate ─�
 
 Same-language listeners hear the speaker directly. While a translation plays, your mic pauses, so the call
 never translates itself in a loop.
+
+## Why
+
+Voice translation already exists in big meeting apps. Yap tries three things they don't:
+
+- **Private by design.** Every model runs on the laptop. Nothing is uploaded.
+- **Built for how Indians talk.** Hinglish, `साढ़े तीन हज़ार`, `सवा लाख`, `पौने नौ बजे`, lakh and crore, "double five" in phone numbers.
+- **Numbers are never guessed.** A wrong word in a translation is awkward. A wrong amount is ₹3,500 turning into ₹3,50,000.
 
 ## Results
 
