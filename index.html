@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yap</title>
+<meta name="description" content="Yap is a live Hindi and English call translator that runs fully on a Mac. You speak Hindi, they hear English in your own voice, about 1.2 seconds later.">
+<meta property="og:title" content="Yap: speak Hindi, they hear English in your voice">
+<meta property="og:description" content="A live call translator that runs fully on a laptop. No cloud, no API keys. About 1.2 s delay.">
+<meta property="og:image" content="assets/call.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700;800;900&family=Noto+Sans+Devanagari:wght@500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f1e8; --card:#fffdf7; --ink:#15120d; --mute:#655d51; --line:#ddd4c4; --soft:#ebe4d6;
+  --hi:#b43c06; --hi-bg:#fbe6d8; --en:#2a4bc0; --en-bg:#e1e7fb;
+  --good:#1a7a43; --good-bg:#dcf1e3; --bad:#c02a20; --bad-bg:#fbe0dd;
+  --accent:#f0590f; --code:#1b1915; --codeink:#f2eee6;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121110; --card:#1b1a17; --ink:#f3efe7; --mute:#a69d8f; --line:#312e28; --soft:#25231f;
+  --hi:#ff9a5c; --hi-bg:#3a2216; --en:#93a8ff; --en-bg:#1d2340;
+  --good:#5fd08f; --good-bg:#16301f; --bad:#ff7d72; --bad-bg:#3a1a17; --code:#0b0a09; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#121110; --card:#1b1a17; --ink:#f3efe7; --mute:#a69d8f; --line:#312e28; --soft:#25231f;
+  --hi:#ff9a5c; --hi-bg:#3a2216; --en:#93a8ff; --en-bg:#1d2340;
+  --good:#5fd08f; --good-bg:#16301f; --bad:#ff7d72; --bad-bg:#3a1a17; --code:#0b0a09; color-scheme:dark;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+[lang="hi"]{font-family:"Noto Sans Devanagari","Schibsted Grotesk",sans-serif}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:10px;z-index:10;background:var(--ink);color:var(--bg);padding:8px 12px}
+
+nav.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:12px}
+.mark{font-weight:900;letter-spacing:-.05em;font-size:26px;text-decoration:none}
+.mark i{font-style:normal;color:var(--accent)}
+.links{display:flex;gap:18px;align-items:center;font-weight:600;font-size:15px}
+.links a{text-decoration:none;color:var(--mute)} .links a:hover{color:var(--ink)}
+.links .cta{color:var(--bg);background:var(--ink);padding:7px 14px;border-radius:99px}
+.links .cta:hover{background:var(--accent);color:#fff}
+@media (max-width:760px){.links a:not(.cta){display:none}}
+
+.btn{display:inline-flex;align-items:center;gap:10px;font:700 16px "Schibsted Grotesk",sans-serif;text-decoration:none;border-radius:12px;border:1.5px solid var(--ink);padding:12px 18px;background:var(--card);color:var(--ink);cursor:pointer}
+.btn.go{background:var(--ink);color:var(--bg)} .btn.go:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn svg{width:14px;height:14px;fill:currentColor}
+
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center;padding:64px 0 48px}
+@media (max-width:900px){.hero{grid-template-columns:minmax(0,1fr);padding-top:36px;gap:32px}}
+.eyebrow{font:600 12px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--hi);margin:0 0 14px}
+h1{font-size:clamp(40px,6.2vw,80px);line-height:.95;letter-spacing:-.05em;margin:0 0 20px;font-weight:900}
+h1 .h{color:var(--hi)} h1 .e{color:var(--en)}
+.lede{font-size:20px;color:var(--mute);margin:0 0 26px;max-width:560px}
+.lede b{color:var(--ink)}
+.ctas{display:flex;gap:10px;flex-wrap:wrap}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:30px;max-width:560px}
+.fact{border-top:2px solid var(--ink);padding-top:8px}
+.fact b{display:block;font-size:26px;letter-spacing:-.03em;line-height:1.1}
+.fact span{font-size:14px;color:var(--mute)}
+@media (max-width:520px){.fact b{font-size:20px}.fact span{font-size:13px}table{min-width:0;font-size:14px}th,td{padding:8px 6px}}
+
+/* hero conversation */
+.convo{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:20px;display:grid;gap:12px}
+.convo .head{display:flex;justify-content:space-between;align-items:center;font:600 12px "IBM Plex Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--good)}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--good)}
+.bub{border-radius:16px;padding:12px 14px;max-width:92%}
+.bub small{display:block;font:600 12px "IBM Plex Mono",monospace;color:var(--mute);margin-bottom:4px}
+.bub.hi{background:var(--hi-bg);justify-self:start;border-bottom-left-radius:4px}
+.bub.en{background:var(--en-bg);justify-self:end;border-bottom-right-radius:4px}
+.bub p{margin:0;font-size:19px;font-weight:700;line-height:1.35}
+.bub.hi p{color:var(--hi)} .bub.en p{color:var(--en)}
+.gap{justify-self:center;font:600 13px "IBM Plex Mono",monospace;color:var(--mute);display:flex;align-items:center;gap:8px}
+.gap::before,.gap::after{content:"";width:32px;height:1px;background:var(--line)}
+.lock{display:inline-block;font:600 12px "IBM Plex Mono",monospace;background:var(--good-bg);color:var(--good);border-radius:99px;padding:2px 8px;margin-top:6px}
+
+section{padding:60px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(30px,4vw,48px);letter-spacing:-.04em;line-height:1;margin:0 0 12px;font-weight:900}
+.sub{color:var(--mute);margin:0 0 28px;max-width:680px}
+.sub b{color:var(--ink)}
+
+/* player */
+.player{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:18px}
+.pbtn{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;cursor:pointer}
+.pbtn:hover{background:var(--accent);color:#fff}
+.pbtn svg{width:18px;height:18px;fill:currentColor}
+.ptrack{flex:1;min-width:180px}
+.ptrack .t{display:flex;justify-content:space-between;font:500 13px "IBM Plex Mono",monospace;color:var(--mute);margin-bottom:6px;gap:8px}
+.ptrack .t b{color:var(--ink);font-weight:600}
+.seek{width:100%;accent-color:var(--accent);height:24px;margin:0}
+.lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:820px){.lines{grid-template-columns:minmax(0,1fr)}}
+.line{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px 16px 14px;display:grid;gap:10px;transition:border-color .2s,box-shadow .2s}
+.line.now{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+.line .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.who{font-weight:800;font-size:16px}
+.lang{font:600 12px "IBM Plex Mono",monospace;color:var(--mute)}
+.badges{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.badge{font:600 12px "IBM Plex Mono",monospace;border-radius:99px;padding:3px 9px;background:var(--soft);color:var(--ink);white-space:nowrap}
+.badge.ok{background:var(--good-bg);color:var(--good)}
+.badge.no{background:var(--bad-bg);color:var(--bad)}
+.said,.heard{margin:0}
+.said{color:var(--ink);font-size:16px}
+.heard{font-weight:700;font-size:18px;line-height:1.4}
+.line.fh .heard{color:var(--en)} .line.fe .heard{color:var(--hi)}
+.lab{display:block;font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-bottom:2px}
+.lplay{justify-self:start;display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:6px 12px;font:700 14px "Schibsted Grotesk",sans-serif;cursor:pointer}
+.lplay:hover{border-color:var(--ink)}
+.lplay svg{width:11px;height:11px;fill:currentColor}
+mark.x{background:var(--bad-bg);color:var(--bad);border-radius:4px;padding:0 2px}
+.summary{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.summary div{background:var(--soft);border-radius:14px;padding:12px 14px;flex:1;min-width:150px}
+.summary b{display:block;font-size:24px;letter-spacing:-.03em}
+.summary span{font-size:14px;color:var(--mute)}
+.video{margin-top:26px;display:grid;grid-template-columns:1.2fr .8fr;gap:20px;align-items:center}
+@media (max-width:820px){.video{grid-template-columns:minmax(0,1fr)}}
+.video video{width:100%;border-radius:16px;border:1.5px solid var(--line);background:#000;display:block}
+.video p{margin:0;color:var(--mute);font-size:16px}
+.video h3{margin:0 0 6px;font-size:22px;letter-spacing:-.02em}
+
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}
+@media (max-width:900px){.pipe{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column}
+.stage::after{content:"";position:absolute;right:-19px;top:34px;width:16px;height:16px;background:var(--ink);clip-path:polygon(0 15%,100% 50%,0 85%)}
+.stage:last-child::after{display:none}
+@media (max-width:900px){.stage::after{right:auto;left:28px;top:auto;bottom:-19px;clip-path:polygon(15% 0,85% 0,50% 100%)}}
+.stage .k{font:600 12px "IBM Plex Mono",monospace;color:var(--hi)}
+.stage h3{margin:4px 0 2px;font-size:20px;letter-spacing:-.02em;line-height:1.15}
+.stage .m{font:500 12px "IBM Plex Mono",monospace;color:var(--mute);margin:0 0 8px}
+.stage p{margin:0 0 12px;font-size:15px;color:var(--mute)}
+.stage .ex{margin-top:auto;padding-top:10px;border-top:1px dashed var(--line);font-size:15px;font-weight:700}
+.stage .ex.hi{color:var(--hi)} .stage .ex.en{color:var(--en)}
+.stage.key{border-color:var(--ink)}
+.why{margin-top:22px;background:var(--soft);border-radius:18px;padding:18px;color:var(--mute)}
+.why b{color:var(--ink)}
+
+/* speed */
+.chart{display:grid;gap:4px}
+.row{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) 72px;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row .lbl b{display:block;font-size:16px;line-height:1.25}
+.row .lbl span{font-size:14px;line-height:1.4;color:var(--mute);display:block;margin-top:2px}
+.bar{height:18px;background:var(--soft);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:99px;width:var(--w)}
+.row.best .bar i{background:var(--accent)}
+.row .v{font:600 16px "IBM Plex Mono",monospace;text-align:right}
+.row.best .v{color:var(--hi)}
+.row.dead .bar{background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px)}
+.row.dead .v,.row.dead .lbl b{color:var(--mute)}
+@media (max-width:700px){.row{grid-template-columns:minmax(0,1fr) 64px;gap:6px 12px}.row .lbl{grid-column:1/-1}}
+.lesson{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px}
+@media (max-width:820px){.lesson{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px}
+.box h3{margin:0 0 6px;font-size:20px;letter-spacing:-.02em}
+.box p{margin:0;color:var(--mute);font-size:16px}
+
+/* numbers */
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:820px){.nums{grid-template-columns:minmax(0,1fr)}}
+.num{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px}
+.num .in{font-size:19px;font-weight:700;color:var(--hi);margin:0}
+.num .arrow{font:600 13px "IBM Plex Mono",monospace;color:var(--mute);margin:6px 0}
+.num .out{font:600 24px "IBM Plex Mono",monospace;margin:0;letter-spacing:-.02em}
+.num .what{font-size:14px;color:var(--mute);margin:8px 0 0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+@media (max-width:820px){.split{grid-template-columns:minmax(0,1fr)}}
+.panel{border-radius:18px;padding:18px}
+.panel.before{background:var(--soft)}
+.panel.miss{border:1.5px solid var(--bad);background:var(--card)}
+.panel h3{margin:0 0 8px;font-size:20px;letter-spacing:-.02em}
+.panel ul{margin:0;padding-left:18px;color:var(--mute)} .panel li{margin:5px 0} .panel li b{color:var(--ink)}
+.digits{font:600 clamp(18px,4.6vw,26px) "IBM Plex Mono",monospace;letter-spacing:.02em;margin:6px 0;overflow-wrap:anywhere}
+.digits small{display:block;font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.panel p{margin:8px 0 0;color:var(--mute);font-size:15px}
+.tablewrap{overflow-x:auto;margin-top:18px}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+td.n{font:500 14px "IBM Plex Mono",monospace}
+tr.us td{background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:700}
+
+/* limits */
+.limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+@media (max-width:820px){.limits{grid-template-columns:minmax(0,1fr)}}
+.limits li{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--mute);font-size:16px}
+.limits li b{color:var(--ink);display:block;margin-bottom:2px}
+.go-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:28px}
+@media (max-width:820px){.go-cards{grid-template-columns:minmax(0,1fr)}}
+.gcard{display:block;text-decoration:none;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px;transition:transform .2s,border-color .2s}
+.gcard:hover{transform:translateY(-3px);border-color:var(--ink)}
+.gcard .t{font:600 12px "IBM Plex Mono",monospace;color:var(--hi);text-transform:uppercase;letter-spacing:.08em}
+.gcard h3{margin:6px 0 4px;font-size:22px;letter-spacing:-.03em}
+.gcard p{margin:0;color:var(--mute);font-size:15px}
+.code{background:var(--code);color:var(--codeink);border-radius:16px;padding:16px 18px;font:500 14px/1.7 "IBM Plex Mono",monospace;overflow-x:auto;white-space:pre;margin-top:18px}
+.code .c{color:#a8a091}
+footer{border-top:1px solid var(--line);padding:28px 0 50px;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer p{margin:0;max-width:640px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="mark" href="#">yap<i>.</i></a>
+  <div class="links"><a href="#listen">Listen</a><a href="#how">How it works</a><a href="#speed">Speed</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a>
+    <a class="cta" href="https://github.com/mayankvashishtt/yap">GitHub</a></div>
+</div></nav>
+
+<main id="main" class="wrap">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Live call translator · runs on one Mac</p>
+      <h1>Speak <span class="h">Hindi</span>.<br>They hear <span class="e">English</span>,<br>in your voice.</h1>
+      <p class="lede">Yap listens, translates and speaks for you on a live call. The other person hears you
+        <b>about 1.2 seconds</b> after you stop talking. Every model runs on the laptop, so <b>no cloud, no API keys,
+        and your voice never leaves the machine</b>.</p>
+      <div class="ctas">
+        <a class="btn go" href="#listen"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Hear a real call</a>
+        <a class="btn" href="https://github.com/mayankvashishtt/yap">Get the code</a>
+      </div>
+      <div class="facts">
+        <div class="fact"><b>1.17 s</b><span>median delay, was 5.64 s</span></div>
+        <div class="fact"><b>0 uploads</b><span>all models on the Mac</span></div>
+        <div class="fact"><b>6 s</b><span>voice sample to sound like you</span></div>
+      </div>
+    </div>
+    <figure class="convo" style="margin:0" aria-label="Example line from the robot standup">
+      <div class="head"><span>Robot standup · line 3</span><span class="live">on call</span></div>
+      <div class="bub hi"><small>Priya says, in Hindi</small><p lang="hi">हाँ, साढ़े तीन हज़ार रुपये का रिफंड चला गया।</p></div>
+      <div class="gap">1.67 s later</div>
+      <div class="bub en"><small>Mike hears, in Priya's voice</small><p>Yeah, the ₹3,500 refund's gone through.</p>
+        <span class="lock">number locked: ₹3,500</span></div>
+    </figure>
+  </header>
+
+  <section id="listen" aria-labelledby="listen-h">
+    <h2 id="listen-h">Listen to a real call</h2>
+    <p class="sub">Two scripted people talk through the real Yap server, over real WebSockets, in real time.
+      <b>Priya</b> speaks Hindi, <b>Mike</b> speaks English. You hear each line as said, then what the other side heard.
+      Both are synthetic demo voices, not real people. Nothing here is edited.</p>
+
+    <div class="player">
+      <button class="pbtn" id="pbtn" type="button" aria-label="Play the whole call">
+        <svg id="pico" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>
+      </button>
+      <div class="ptrack">
+        <div class="t"><b id="pnow">Whole call, 6 lines</b><span id="ptime">0:00 / 1:16</span></div>
+        <input class="seek" id="seek" type="range" min="0" max="75.5" step="0.1" value="0" aria-label="Seek in the call">
+      </div>
+      <audio id="aud" preload="metadata" src="assets/standup.mp3"></audio>
+    </div>
+
+    <div class="lines" id="lines">
+      <article class="line fh" data-a="0" data-b="10.52">
+        <div class="top"><span class="who">Priya</span><span class="lang">Hindi to English</span>
+          <span class="badges"><span class="badge">0.93 s</span></span></div>
+        <p class="said"><span class="lab">Said</span><span lang="hi">गुड मॉर्निंग माइक! कल मैंने पेमेंट वाला बग फिक्स कर दिया।</span></p>
+        <p class="heard"><span class="lab">Mike heard</span>Morning, Mike. I fixed the payment bug yesterday.</p>
+        <button class="lplay" type="button"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Play line 1</button>
+      </article>
+      <article class="line fe" data-a="11.02" data-b="20.68">
+        <div class="top"><span class="who">Mike</span><span class="lang">English to Hindi</span>
+          <span class="badges"><span class="badge">0.66 s</span></span></div>
+        <p class="said"><span class="lab">Said</span>Nice! Did the refund for the Delhi customer go through?</p>
+        <p class="heard"><span class="lab">Priya heard</span><span lang="hi">अच्छा, दिल्ली वाले का रिफंड तो हो गया ना?</span></p>
+        <button class="lplay" type="button"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Play line 2</button>
+      </article>
+      <article class="line fh" data-a="21.18" data-b="31.28">
+        <div class="top"><span class="who">Priya</span><span class="lang">Hindi to English</span>
+          <span class="badges"><span class="badge">1.67 s</span><span class="badge ok">number right</span></span></div>
+        <p class="said"><span class="lab">Said</span><span lang="hi">हाँ, साढ़े तीन हज़ार रुपये का रिफंड चला गया।</span></p>
+        <p class="heard"><span class="lab">Mike heard</span>Yeah, the ₹3,500 refund's gone through.</p>
+        <button class="lplay" type="button"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Play line 3</button>
+      </article>
+      <article class="line fe" data-a="31.79" data-b="45.01">
+        <div class="top"><span class="who">Mike</span><span class="lang">English to Hindi</span>
+          <span class="badges"><span class="badge">0.83 s</span><span class="badge ok">number right</span></span></div>
+        <p class="said"><span class="lab">Said</span>Great. The client call is at a quarter to nine tomorrow, please don't be late.</p>
+        <p class="heard"><span class="lab">Priya heard</span><span lang="hi">ठीक है। कल सुबह 8:45 बजे क्लाइंट कॉल है। देर न करें।</span></p>
+        <button class="lplay" type="button"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Play line 4</button>
+      </article>
+      <article class="line fh" data-a="45.51" data-b="59.76">
+        <div class="top"><span class="who">Priya</span><span class="lang">Hindi to English</span>
+          <span class="badges"><span class="badge">1.40 s</span><span class="badge no">number wrong</span></span></div>
+        <p class="said"><span class="lab">Said</span><span lang="hi">ठीक है। और क्लाइंट का नंबर नोट करो, नौ आठ सात, डबल पाँच, चार तीन दो एक शून्य।</span></p>
+        <p class="heard"><span class="lab">Mike heard</span>Okay, and note the client's number 9875<mark class="x">5</mark>543210</p>
+        <button class="lplay" type="button"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Play line 5</button>
+      </article>
+      <article class="line fe" data-a="60.26" data-b="75.5">
+        <div class="top"><span class="who">Mike</span><span class="lang">English to Hindi</span>
+          <span class="badges"><span class="badge">1.41 s</span><span class="badge ok">number right</span></span></div>
+        <p class="said"><span class="lab">Said</span>Got it. Last thing, the invoice is one lakh fifty thousand rupees, send it by Friday.</p>
+        <p class="heard"><span class="lab">Priya heard</span><span lang="hi">ठीक है। आखिरी बात है कि बिल ₹1,50,000 है। शुक्रवार तक भेजना।</span></p>
+        <button class="lplay" type="button"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Play line 6</button>
+      </article>
+    </div>
+
+    <div class="summary">
+      <div><b>1.17 s</b><span>median delay, this run</span></div>
+      <div><b>0.66 to 1.67 s</b><span>fastest and slowest line</span></div>
+      <div><b>3 of 4</b><span>numbers right, on every run</span></div>
+    </div>
+    <p class="sub" style="margin:14px 0 0;font-size:15px">Delay is the time from the end of the speaker's audio to the first translated sound
+      the listener gets. Measured on an M5 Pro MacBook (24 GB). Run file:
+      <a href="https://github.com/mayankvashishtt/yap/blob/main/results/standup_bots_guess.json">results/standup_bots_guess.json</a>.</p>
+
+    <div class="video">
+      <video controls preload="none" poster="assets/call.png" aria-label="Screen recording of a Yap call">
+        <source src="assets/demo.mp4" type="video/mp4">
+        <a href="assets/demo.mp4">Download the demo video</a>
+      </video>
+      <div>
+        <h3>The call room</h3>
+        <p>A screen recording of the Yap app in the browser: each person sees what was said, what the other side heard,
+          and which numbers were locked. Recorded on 16 Nov, before the speed work below, so the delays on screen are the older, slower ones.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-h">
+    <h2 id="how-h">How it works</h2>
+    <p class="sub">Five steps, all on the Mac. Follow one line through them.</p>
+    <ol class="pipe" style="list-style:none;margin:0;padding:0">
+      <li class="stage">
+        <span class="k">01 · Turn</span><h3>Know when you stopped</h3><p class="m">Silero VAD</p>
+        <p>The browser streams your mic. After 450 ms of silence, your turn is over.</p>
+        <div class="ex hi" lang="hi">हाँ, साढ़े तीन हज़ार रुपये…</div>
+      </li>
+      <li class="stage">
+        <span class="k">02 · Hear</span><h3>Write it down</h3><p class="m">Whisper large-v3 (MLX)</p>
+        <p>Runs on the Apple GPU. Told it is an Indian call, so "lakh" is not heard as "lock".</p>
+        <div class="ex hi" lang="hi">साढ़े तीन हज़ार रुपये का रिफंड</div>
+      </li>
+      <li class="stage key">
+        <span class="k">03 · Number lock</span><h3>Turn numbers into digits</h3><p class="m">Yap's own parser</p>
+        <p>Every spoken number becomes digits before translation, so the translator only copies them.</p>
+        <div class="ex hi" lang="hi">₹3,500 का रिफंड</div>
+      </li>
+      <li class="stage">
+        <span class="k">04 · Translate</span><h3>Like a live interpreter</h3><p class="m">Gemma 3 4B, 4-bit (MLX)</p>
+        <p>A number guard checks every locked number made it through. If not, it translates again.</p>
+        <div class="ex en">the ₹3,500 refund's gone through</div>
+      </li>
+      <li class="stage">
+        <span class="k">05 · Speak</span><h3>In your own voice</h3><p class="m">Kokoro-82M + Chatterbox S3Gen</p>
+        <p>Kokoro speaks fast in a generic voice. Chatterbox turns it into yours from a 6 s sample.</p>
+        <div class="ex en">"three thousand five hundred rupees"</div>
+      </li>
+    </ol>
+    <div class="why"><b>Why a chain and not one speech-to-speech model?</b> Because the text is visible in the middle, numbers can be
+      locked and checked. A wrong word is awkward. A wrong amount is ₹3,500 turning into ₹3,50,000. The cost of the chain is delay,
+      which is what the next section is about.</div>
+  </section>
+
+  <section id="speed" aria-labelledby="speed-h">
+    <h2 id="speed-h">From 5.6 s to 1.2 s</h2>
+    <p class="sub">Median first-sound delay on the robot standup after each change. Every step was measured, not guessed.
+      A human interpreter needs about 1 to 2 seconds.</p>
+    <div class="chart" role="list">
+      <div class="row" role="listitem" style="--w:100%"><div class="lbl"><b>Start</b><span>Waited for the whole line, then spoke it, then converted the voice.</span></div><div class="bar"><i></i></div><div class="v">5.64 s</div></div>
+      <div class="row" role="listitem" style="--w:86.5%"><div class="lbl"><b>Speak the first phrase early</b><span>Starts talking while the rest still translates. Lines with numbers wait until every number is there.</span></div><div class="bar"><i></i></div><div class="v">4.88 s</div></div>
+      <div class="row" role="listitem" style="--w:84.9%"><div class="lbl"><b>Wake the models when you start talking</b><span>The first call after a quiet gap was 2 to 3 times slower.</span></div><div class="bar"><i></i></div><div class="v">4.79 s</div></div>
+      <div class="row" role="listitem" style="--w:49.8%"><div class="lbl"><b>6 s voice sample, 3 steps</b><span>Half the voice-conversion time, no measurable loss of voice match.</span></div><div class="bar"><i></i></div><div class="v">2.81 s</div></div>
+      <div class="row" role="listitem" style="--w:32.6%"><div class="lbl"><b>Pad to lengths the GPU has seen</b><span>Each new input length cost about 0.6 s extra. Now every length is warmed at start-up.</span></div><div class="bar"><i></i></div><div class="v">1.84 s</div></div>
+      <div class="row best" role="listitem" style="--w:20.7%"><div class="lbl"><b>Guess the transcript at a short pause</b><span>At 190 ms of silence Whisper hears the whole turn so far, so the text is ready when the turn ends.</span></div><div class="bar"><i></i></div><div class="v">1.17 s</div></div>
+    </div>
+    <div class="lesson">
+      <div class="box"><h3>Measure each part first</h3><p>The first guess was that hearing and translating were slow. The biggest cost was
+        voice conversion, and most of that was the GPU preparing itself for new input sizes.</p></div>
+      <div class="box"><h3>Never trade accuracy for speed</h3><p>Hearing phrase by phrase got 1.38 s but turned "payment" into "the pimette bug".
+        It was dropped. The final version is faster and hears exactly the same words.</p></div>
+    </div>
+    <p class="sub" style="margin:18px 0 0;font-size:15px">Final version, three runs in a row: 1.23 s, 1.17 s, 1.17 s.
+      Full write-up with every dead end: <a href="https://github.com/mayankvashishtt/yap/blob/main/docs/latency-case-study.md">the latency case study</a>.</p>
+  </section>
+
+  <section id="numbers" aria-labelledby="numbers-h">
+    <h2 id="numbers-h">Numbers are never guessed</h2>
+    <p class="sub">Indians say numbers in ways translators trip on: <span lang="hi">साढ़े</span>, <span lang="hi">सवा</span>,
+      <span lang="hi">पौने</span>, lakh and crore, "double five". Yap turns every spoken number into digits <b>before</b> the translator sees the line,
+      then says them back the way the listener would.</p>
+    <div class="nums">
+      <div class="num"><p class="in" lang="hi">साढ़े तीन हज़ार रुपये</p><p class="arrow">locks to</p><p class="out">₹3,500</p><p class="what">"three and a half thousand"</p></div>
+      <div class="num"><p class="in" lang="hi">पौने नौ बजे</p><p class="arrow">locks to</p><p class="out">8:45</p><p class="what">"a quarter to nine"</p></div>
+      <div class="num"><p class="in" lang="hi">डेढ़ लाख रुपये</p><p class="arrow">locks to</p><p class="out">₹1,50,000</p><p class="what">"one lakh fifty thousand"</p></div>
+    </div>
+    <div class="split">
+      <div class="panel before">
+        <h3>Without the lock, the same translator</h3>
+        <ul>
+          <li>wrote <span lang="hi">पौने नौ बजे</span> (8:45) as <b>"half-past nine"</b></li>
+          <li><b>added a digit</b> to a phone number</li>
+          <li>heard "one lakh fifty thousand" as "one lock 50,000" and wrote <b>₹50,000</b></li>
+        </ul>
+        <p>With it, a line with numbers is held until every locked number shows up in the translation. If one never does,
+          the line is translated again before anything is said. A dropped amount is never spoken.</p>
+      </div>
+      <div class="panel miss">
+        <h3>The one still wrong</h3>
+        <div class="digits"><small>Priya said</small><span lang="hi">नौ आठ सात, डबल पाँच, चार तीन दो एक शून्य</span></div>
+        <div class="digits"><small>Should be</small>98755 43210</div>
+        <div class="digits"><small>Mike heard</small>9875<mark class="x">5</mark>5 43210</div>
+        <p>Whisper hears "<span lang="hi">डबल पाँच</span>" (double five) as 555, so the number gains a digit. A prompt fix solved this line
+          but made the wider 240-line number test worse, so it is not shipped. Read phone numbers back before you dial.</p>
+      </div>
+    </div>
+    <h3 style="margin:34px 0 4px;font-size:22px;letter-spacing:-.02em">Which Whisper? Measured on 170 spoken Hindi lines full of numbers</h3>
+    <p class="sub" style="margin:0;font-size:15px">A line counts only if the exact number comes out.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th scope="col">Model</th><th scope="col">Clean</th><th scope="col">Phone line</th><th scope="col">Street noise</th><th scope="col">Time per line</th></tr></thead>
+      <tbody>
+        <tr><td>Whisper large-v3 turbo</td><td class="n">65%</td><td class="n">66%</td><td class="n">61%</td><td class="n">0.27 s</td></tr>
+        <tr class="us"><td>Whisper large-v3 (Yap)</td><td class="n">87%</td><td class="n">82%</td><td class="n">88%</td><td class="n">0.72 s</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="limits" aria-labelledby="limits-h">
+    <h2 id="limits-h">Limits, honestly</h2>
+    <p class="sub">What Yap does not do well yet.</p>
+    <ul class="limits">
+      <li><b>Hindi and English only</b>Kokoro and Chatterbox support more languages, so others are a config change plus a test.</li>
+      <li><b>Turn-based</b>Like a human interpreter: you finish a sentence, then it is translated. About 1.2 s.</li>
+      <li><b>Long lines with numbers are slowest</b>About 1.7 to 3 s, because speech waits for every number. That is the price of never saying a wrong amount.</li>
+      <li><b>Tested with 2 or 3 people</b>One Mac runs the models for everyone on the call. Not 20.</li>
+      <li><b>Small words still slip</b>"Delhi" was once heard as "deli", and "payment" as "pemet".</li>
+      <li><b>Noisy, far-away speech breaks numbers</b>A far speaker plus crowd noise over a phone line: 10% or less for every Whisper tried.</li>
+      <li><b>Robot voices are clean</b>Real mics have noise and mid-sentence pauses. The next test is a real two-person call.</li>
+      <li><b>Use headphones</b>The mic pauses during playback, but speakers next to a mic are still a bad idea.</li>
+    </ul>
+
+    <div class="go-cards">
+      <a class="gcard" href="https://github.com/mayankvashishtt/yap"><span class="t">Code</span><h3>GitHub repo</h3><p>MIT licensed. Run it on an Apple Silicon Mac.</p></a>
+      <a class="gcard" href="https://github.com/mayankvashishtt/yap/blob/main/docs/latency-case-study.md"><span class="t">Case study</span><h3>5.6 s to 1.2 s</h3><p>Every change, every measurement, every dead end.</p></a>
+      <a class="gcard" href="https://github.com/mayankvashishtt/yap/blob/main/results/standup_bots_guess.json"><span class="t">Raw data</span><h3>The standup run</h3><p>The exact file this page's call and numbers come from.</p></a>
+    </div>
+<pre class="code" aria-label="Commands to run Yap"><span class="c"># Apple Silicon Mac, Python 3.11. First start downloads about 6 GB of models.</span>
+git clone https://github.com/mayankvashishtt/yap &amp;&amp; cd yap
+uv venv -p 3.11 .venv &amp;&amp; uv pip install -p .venv -r requirements.txt
+PYTHONPATH=. .venv/bin/python -m yap.server
+<span class="c"># then open http://127.0.0.1:8770 in Chrome</span></pre>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <p><b>Use it responsibly.</b> Only clone your own voice, or one you have permission to use. Every clip Yap speaks carries
+    Chatterbox's Perth watermark, an inaudible mark that says the audio is AI-generated.</p>
+  <p>Built with Whisper, Gemma 3, Kokoro-82M, Chatterbox and Silero VAD. Code MIT.</p>
+</div></footer>
+
+<script>
+(function(){
+  var a=document.getElementById('aud'),pb=document.getElementById('pbtn'),pico=document.getElementById('pico'),
+      seek=document.getElementById('seek'),pt=document.getElementById('ptime'),pn=document.getElementById('pnow'),
+      cards=[].slice.call(document.querySelectorAll('.line')),stopAt=null,cur=-1;
+  var PLAY='<path d="M0 0l10 6-10 6z"/>',PAUSE='<path d="M0 0h3.5v12H0zM6.5 0H10v12H6.5z"/>';
+  function fmt(t){t=Math.max(0,t||0);var m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+(s<10?'0':'')+s}
+  function dur(){return isFinite(a.duration)?a.duration:75.5}
+  function sync(){
+    var p=!a.paused;pico.innerHTML=p?PAUSE:PLAY;
+    pb.setAttribute('aria-label',p?'Pause':(cur>=0?'Play from line '+(cur+1):'Play the whole call'));
+    cards.forEach(function(c,i){var b=c.querySelector('.lplay');var on=p&&i===cur;
+      b.innerHTML=(on?'<svg viewBox="0 0 10 12" aria-hidden="true">'+PAUSE+'</svg>Pause':'<svg viewBox="0 0 10 12" aria-hidden="true">'+PLAY+'</svg>Play line '+(i+1));});
+  }
+  function playP(){var r=a.play();if(r&&r.catch)r.catch(function(){pn.textContent='Audio could not play in this browser';});}
+  pb.addEventListener('click',function(){if(a.paused){stopAt=null;playP()}else a.pause()});
+  cards.forEach(function(c,i){
+    c.querySelector('.lplay').addEventListener('click',function(){
+      if(!a.paused&&cur===i){a.pause();return}
+      a.currentTime=+c.dataset.a;stopAt=+c.dataset.b;playP();
+    });
+  });
+  seek.addEventListener('input',function(){a.currentTime=+seek.value;stopAt=null});
+  a.addEventListener('loadedmetadata',function(){seek.max=dur();pt.textContent=fmt(a.currentTime)+' / '+fmt(dur())});
+  a.addEventListener('timeupdate',function(){
+    var t=a.currentTime;
+    if(stopAt!==null&&t>=stopAt){a.pause();stopAt=null}
+    seek.value=t;pt.textContent=fmt(t)+' / '+fmt(dur());
+    var n=-1;cards.forEach(function(c,i){if(t>=+c.dataset.a-0.3)n=i});
+    if(n!==cur){cur=n;cards.forEach(function(c,i){c.classList.toggle('now',i===n)});
+      pn.textContent=n<0?'Whole call, 6 lines':'Line '+(n+1)+' of 6 · '+cards[n].querySelector('.who').textContent;}
+    sync();
+  });
+  a.addEventListener('play',sync);a.addEventListener('pause',sync);
+  a.addEventListener('ended',function(){cur=-1;cards.forEach(function(c){c.classList.remove('now')});pn.textContent='Whole call, 6 lines';sync()});
+  a.addEventListener('error',function(){pn.textContent='Audio failed to load';});
+})();
+</script>
+</body>
+</html>
