@@ -8,3 +8,4 @@ bench/out_*.wav
 posts/
 server.log
 bench/*.log
+site/_preview/
